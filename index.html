@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="th" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magic Finger: 7x Explorer | เกมสูตรคูณแม่ 7 AR</title>
+    <!-- Tailwind CSS for UI Layout -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts Mitr for child-friendly Thai typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- MediaPipe dependencies for Webcam and Hand Tracking -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+    <style>
+        body {
+            font-family: 'Mitr', sans-serif;
+            background: radial-gradient(circle, #1e1b4b 0%, #030712 100%);
+            overflow-x: hidden;
+            color: #f3f4f6;
+        }
+        /* Pulse Animation for UI */
+        @keyframes custom-pulse {
+            0%, 100% { transform: scale(1); opacity: 0.9; }
+            50% { transform: scale(1.05); opacity: 1; }
+        }
+        .animate-magic-pulse {
+            animation: custom-pulse 2s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col justify-between select-none">
+
+    <!-- App Header -->
+    <header class="bg-indigo-950/80 backdrop-blur-md border-b border-indigo-500/30 py-3 px-4 flex justify-between items-center z-10">
+        <div class="flex items-center space-x-3">
+            <div class="bg-indigo-600 text-white p-2.5 rounded-xl shadow-lg shadow-indigo-500/40">
+                <i class="fa-solid fa-wand-magic-sparkles text-xl animate-spin-slow"></i>
+            </div>
+            <div>
+                <h1 class="text-base sm:text-lg font-bold tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-300">
+                    Magic Finger: 7x Explorer
+                </h1>
+                <p class="text-[10px] sm:text-xs text-indigo-300">เกมสูตรคูณแม่ 7 สไตล์ AR สำหรับนักเรียน ป.5</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-2">
+            <button id="btn-toggle-info" class="bg-indigo-900/50 hover:bg-indigo-800 text-indigo-200 p-2 rounded-lg border border-indigo-500/20 text-sm transition">
+                <i class="fa-solid fa-circle-question"></i> <span class="hidden sm:inline">วิธีเล่น</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Playground Container -->
+    <main class="flex-1 flex flex-col justify-center items-center p-4 relative">
+        
+        <!-- Webcam Element (Hidden, used as MediaPipe source) -->
+        <video id="webcam" class="hidden" autoplay playsinline></video>
+
+        <!-- Dynamic game Screen Wrapper -->
+        <div class="relative w-full max-w-4xl aspect-[4/3] bg-slate-950 rounded-2xl border-4 border-indigo-500/40 shadow-2xl shadow-indigo-950/50 overflow-hidden">
+            
+            <!-- Main Game Canvas (Draws Camera Frame + Game Bubbles) -->
+            <canvas id="game-canvas" class="w-full h-full block bg-slate-900"></canvas>
+
+            <!-- Screen 1: Start Screen -->
+            <div id="screen-start" class="absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col justify-center items-center p-6 text-center z-20">
+                <div class="max-w-md bg-indigo-950/60 p-8 rounded-2xl border border-indigo-500/30 shadow-2xl animate-magic-pulse">
+                    <span class="text-xs bg-indigo-500/20 text-indigo-300 px-3 py-1 rounded-full border border-indigo-500/30 font-medium">
+                        ชั้นประถมศึกษาปีที่ 5
+                    </span>
+                    <h2 class="text-3xl font-extrabold mt-4 mb-2 text-transparent bg-clip-text bg-gradient-to-r from-yellow-300 to-amber-500">
+                        นิ้ววิเศษ ตะลุยแม่ 7
+                    </h2>
+                    <p class="text-sm text-slate-300 leading-relaxed mb-6">
+                        เปิดกล้อง ชูนิ้วชี้ของคุณขึ้นมา แล้วชี้ไปที่ฟองสบู่คำตอบกลางอากาศ ค้างไว้ 1 วินาทีเพื่อเลือกคำตอบที่ถูกต้อง!
+                    </p>
+
+                    <!-- Interaction mode selection -->
+                    <div class="mb-6 grid grid-cols-2 gap-3 text-left">
+                        <button id="mode-ar" class="p-3 rounded-xl border-2 border-indigo-500 bg-indigo-900/60 text-white flex flex-col items-center transition hover:bg-indigo-900">
+                            <i class="fa-solid fa-camera text-2xl mb-1 text-cyan-400"></i>
+                            <span class="text-xs font-bold">โหมด AR กล้อง</span>
+                            <span class="text-[9px] text-slate-400">จับการเคลื่อนไหวนิ้วชี้</span>
+                        </button>
+                        <button id="mode-touch" class="p-3 rounded-xl border border-indigo-500/30 bg-indigo-950/40 text-slate-300 flex flex-col items-center transition hover:bg-indigo-900/40">
+                            <i class="fa-solid fa-hand-pointer text-2xl mb-1 text-amber-400"></i>
+                            <span class="text-xs font-bold">โหมดสัมผัส/เมาส์</span>
+                            <span class="text-[9px] text-slate-400">คลิกหรือจิ้มบนจอตรงๆ</span>
+                        </button>
+                    </div>
+
+                    <button id="btn-start-game" class="w-full bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 text-white font-bold py-3 px-6 rounded-xl shadow-lg shadow-emerald-500/20 transition-all transform hover:scale-[1.03] text-lg">
+                        <i class="fa-solid fa-play mr-2"></i> เข้าสู่มหกรรมการเรียนรู้!
+                    </button>
+                </div>
+            </div>
+
+            <!-- Screen 2: Camera Permission / Loading Hand Model Overlay -->
+            <div id="screen-loading" class="hidden absolute inset-0 bg-slate-950/95 flex flex-col justify-center items-center p-6 text-center z-20">
+                <div class="flex flex-col items-center max-w-sm">
+                    <div class="relative w-20 h-20 mb-6">
+                        <div class="absolute inset-0 rounded-full border-4 border-indigo-500/30"></div>
+                        <div class="absolute inset-0 rounded-full border-4 border-indigo-500 border-t-transparent animate-spin"></div>
+                        <i class="fa-solid fa-wand-sparkles text-2xl text-indigo-400 absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 animate-bounce"></i>
+                    </div>
+                    <h3 id="loading-status-title" class="text-xl font-bold mb-2">กำลังเรียกใช้กล้องหน้า...</h3>
+                    <p id="loading-status-desc" class="text-xs text-slate-400 leading-relaxed">
+                        โปรดอนุญาตสิทธิ์เข้าถึงกล้อง เพื่อเล่นเกมในโหมด AR ตรวจจับปลายนิ้วชี้ของคุณ
+                    </p>
+                    <button id="btn-cancel-loading" class="mt-6 text-xs text-indigo-400 hover:text-indigo-300 underline">
+                        กลับหน้าหลัก
+                    </button>
+                </div>
+            </div>
+
+            <!-- Screen 3: Game Over Overlay -->
+            <div id="screen-gameover" class="hidden absolute inset-0 bg-slate-950/95 backdrop-blur-md flex flex-col justify-center items-center p-6 text-center z-20">
+                <div class="max-w-md bg-indigo-950/50 p-8 rounded-2xl border border-indigo-500/30 shadow-2xl">
+                    <div class="w-16 h-16 bg-amber-500/20 rounded-full flex items-center justify-center border border-amber-500/40 mx-auto mb-4">
+                        <i class="fa-solid fa-trophy text-3xl text-amber-400 animate-bounce"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold mb-1 text-amber-400">จบการสำรวจระดับเทพ!</h3>
+                    <p class="text-xs text-slate-400 mb-6">คุณได้ฝึกฝนฝีมือการคูณและพัฒนาสมองไปอีกขั้น</p>
+                    
+                    <div class="grid grid-cols-2 gap-4 mb-6">
+                        <div class="bg-indigo-900/40 p-3 rounded-xl border border-indigo-500/20">
+                            <span class="text-[10px] text-indigo-300 uppercase block tracking-wider">คะแนนสุดท้าย</span>
+                            <span id="final-score" class="text-2xl font-extrabold text-white">0</span>
+                        </div>
+                        <div class="bg-indigo-900/40 p-3 rounded-xl border border-indigo-500/20">
+                            <span class="text-[10px] text-indigo-300 uppercase block tracking-wider">ตอบถูกทั้งหมด</span>
+                            <span id="final-correct" class="text-2xl font-extrabold text-emerald-400">0 ข้อ</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900/70 p-4 rounded-xl border border-slate-800 mb-6 text-left">
+                        <span class="text-xs font-bold text-indigo-300 block mb-1">
+                            <i class="fa-solid fa-award mr-1"></i> ตราเกียรติยศของคุณครู ป.5:
+                        </span>
+                        <p id="badge-title" class="text-sm font-bold text-white mb-1">ศิษย์รักแม่ 7 ฝึกหัด</p>
+                        <p id="badge-desc" class="text-[11px] text-slate-400 leading-normal">
+                            เริ่มจำแม่ 7 ได้คล่องขึ้นแล้ว ฝึกฝนต่อไปเพื่อชิงแชมป์โล่ทองคำนะ!
+                        </p>
+                    </div>
+
+                    <div class="flex space-x-3">
+                        <button id="btn-restart" class="flex-1 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-400 hover:to-indigo-500 text-white font-bold py-2.5 px-4 rounded-xl shadow-lg transition">
+                            <i class="fa-solid fa-rotate-right mr-1"></i> ท้าทายอีกรอบ
+                        </button>
+                        <button id="btn-back-home" class="bg-slate-800 hover:bg-slate-700 text-slate-200 py-2.5 px-4 rounded-xl border border-slate-700 transition">
+                            หน้าแรก
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- In-game HUD (Scores, Timer bar) -->
+            <div id="hud-bar" class="absolute top-4 left-4 right-4 flex justify-between items-center pointer-events-none z-10 hidden">
+                <!-- Score and Streak -->
+                <div class="flex items-center space-x-2">
+                    <div class="bg-slate-950/80 backdrop-blur border border-indigo-500/40 py-1.5 px-3 rounded-xl flex items-center space-x-2">
+                        <span class="text-xs font-bold text-slate-400">คะแนน:</span>
+                        <span id="hud-score" class="text-lg font-black text-amber-400">0</span>
+                    </div>
+                    <div id="hud-combo-container" class="bg-gradient-to-r from-amber-500 to-red-600 border border-amber-400/40 py-1.5 px-3 rounded-xl flex items-center space-x-1.5 shadow-lg shadow-red-500/20 transform scale-0 transition duration-300">
+                        <i class="fa-solid fa-fire text-xs text-white animate-pulse"></i>
+                        <span class="text-[10px] font-extrabold text-white uppercase tracking-wider">Combo:</span>
+                        <span id="hud-combo" class="text-xs font-black text-white">0</span>
+                    </div>
+                </div>
+
+                <!-- Timer Bar -->
+                <div class="bg-slate-950/80 backdrop-blur border border-indigo-500/40 py-1.5 px-3 rounded-xl flex items-center space-x-2 w-32 sm:w-44">
+                    <i class="fa-solid fa-clock text-xs text-cyan-400"></i>
+                    <div class="flex-1 bg-indigo-950 h-2.5 rounded-full overflow-hidden">
+                        <div id="hud-timer-fill" class="bg-gradient-to-r from-cyan-400 to-indigo-500 h-full w-full transition-all duration-100 ease-linear"></div>
+                    </div>
+                </div>
+
+                <!-- Level display -->
+                <div class="bg-slate-950/80 backdrop-blur border border-indigo-500/40 py-1.5 px-3 rounded-xl">
+                    <span id="hud-level" class="text-xs font-bold text-indigo-300">ด่าน 1: ท่องจำ</span>
+                </div>
+            </div>
+
+            <!-- In-game Splash Message (e.g. Correct, Incorrect, Level Up!) -->
+            <div id="splash-toast" class="absolute top-1/3 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-indigo-900/90 border border-indigo-400 text-white font-extrabold py-3 px-6 rounded-2xl shadow-2xl shadow-indigo-950 pointer-events-none transition duration-300 opacity-0 scale-75 z-10 flex items-center space-x-3 text-lg">
+                <span id="toast-icon"><i class="fa-solid fa-circle-check text-emerald-400"></i></span>
+                <span id="toast-message">ยอดเยี่ยมมาก!</span>
+            </div>
+
+        </div>
+
+        <!-- Touch Instruction Display when touch mode is active -->
+        <p id="touch-info-hint" class="hidden text-xs text-indigo-300 mt-2 bg-indigo-950/50 px-4 py-1.5 rounded-full border border-indigo-500/20">
+            <i class="fa-solid fa-fingerprint text-amber-400 mr-1"></i> โหมดเมาส์/สัมผัส: นำเคอร์เซอร์ชี้หรือเคาะที่ฟองสบู่คำตอบเพื่อพิชิตคำถาม
+        </p>
+    </main>
+
+    <!-- Instruction Dialog (Modal) -->
+    <div id="modal-info" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex justify-center items-center p-4 hidden">
+        <div class="bg-slate-900 border border-indigo-500/30 p-6 rounded-2xl max-w-lg shadow-2xl relative w-full">
+            <button id="btn-close-info" class="absolute top-4 right-4 text-slate-400 hover:text-white transition">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+            <h4 class="text-xl font-bold mb-4 text-indigo-300 flex items-center">
+                <i class="fa-solid fa-wand-magic-sparkles mr-2 text-indigo-400"></i> วิธีเล่นเกมสูตรคูณแสนวิเศษ
+            </h4>
+            <div class="space-y-4 text-sm text-slate-300 overflow-y-auto max-h-[70vh]">
+                <div class="bg-indigo-950/40 p-3 rounded-xl border border-indigo-500/10">
+                    <h5 class="font-bold text-white mb-1">1. ชูนิ้วในโหมด AR</h5>
+                    <p class="text-xs leading-relaxed text-slate-400">
+                        เปิดกล้อง ชูนิ้วชี้ขึ้นและหันหน้าเข้าหากล้องให้เห็นปลายนิ้ว ระบบจะเสก "ลูกบอลพลังเวทมนตร์" วิ่งตามปลายนิ้วของคุณ
+                    </p>
+                </div>
+                <div class="bg-indigo-950/40 p-3 rounded-xl border border-indigo-500/10">
+                    <h5 class="font-bold text-white mb-1">2. ชี้ค้างเพื่อตัดสินใจ</h5>
+                    <p class="text-xs leading-relaxed text-slate-400">
+                        มองหาฟองสบู่ที่มีเลขคำตอบของแม่ 7 นำนิ้วไปจี้ค้างไว้จนวงกลมมนตราโหลดเต็ม 1 วินาที เพื่อล็อกเป้าหมายคำตอบ
+                    </p>
+                </div>
+                <div class="bg-indigo-950/40 p-3 rounded-xl border border-indigo-500/10">
+                    <h5 class="font-bold text-white mb-1">3. ฝ่าทั้ง 3 ด่านหฤหรรษ์</h5>
+                    <p class="text-xs leading-relaxed text-slate-400">
+                        ด่านที่ 1 เป็นการถามตรง ด่านที่ 2 ต้องเติมช่องว่างที่ขาดหาย ด่านที่ 3 มีโจทย์บวก-ลบที่ท้าทายความเร็วสมองยิ่งขึ้น!
+                    </p>
+                </div>
+                <div class="bg-indigo-950/40 p-3 rounded-xl border border-indigo-500/10">
+                    <h5 class="font-bold text-white mb-1">4. สะสมคอมโบพิเศษ</h5>
+                    <p class="text-xs leading-relaxed text-slate-400">
+                        ถ้าตอบถูกรวดเร็วต่อเนื่องโดยไม่ผิด พลังคอมโบจะเสกสีสันพิเศษเพื่อรับโบนัสคะแนนคูณสองเท่า!
+                    </p>
+                </div>
+            </div>
+            <button id="btn-modal-gotit" class="w-full mt-6 bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 px-4 rounded-xl transition">
+                เข้าใจแล้ว เริ่มฝึกฝนกันเลย!
+            </button>
+        </div>
+    </div>
+
+    <!-- Custom Alert Message dialog instead of window.alert -->
+    <div id="custom-alert" class="fixed inset-0 bg-slate-950/90 z-50 flex justify-center items-center p-4 hidden">
+        <div class="bg-slate-900 border-2 border-red-500/30 p-6 rounded-2xl max-w-sm text-center shadow-2xl">
+            <i class="fa-solid fa-triangle-exclamation text-4xl text-red-500 mb-3 animate-pulse"></i>
+            <h5 id="alert-title" class="text-lg font-bold text-white mb-2">ไม่สามารถใช้กล้องได้</h5>
+            <p id="alert-desc" class="text-xs text-slate-400 mb-6 leading-relaxed">กรุณาให้สิทธิ์เข้าถึงกล้องของคุณ หรือสลับไปเล่นโหมดสัมผัสแทน</p>
+            <div class="flex space-x-2">
+                <button id="alert-btn-fallback" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-4 rounded-xl text-xs transition">
+                    เล่นโหมดนิ้วสัมผัส
+                </button>
+                <button id="alert-btn-close" class="bg-slate-800 hover:bg-slate-700 text-slate-200 py-2 px-4 rounded-xl text-xs transition">
+                    ยกเลิก
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- App Footer -->
+    <footer class="bg-slate-950/60 py-3 text-center border-t border-indigo-950">
+        <p class="text-xs text-slate-500">
+            ออกแบบโดยสอดคล้องกับสาระคณิตศาสตร์ ป.5 เพื่อการศึกษาในชั้นเรียนและที่บ้าน
+        </p>
+    </footer>
+
+    <script>
+        /**
+         * Web Audio Synthesizer for Retro Gaming Audio Effects.
+         * Generates SFX entirely locally without external audio URLs.
+         */
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+
+            playCorrect() {
+                this.init();
+                const now = this.ctx.currentTime;
+                // Double note sweep upward for success feel
+                const osc1 = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc1.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(523.25, now); // C5
+                osc1.frequency.exponentialRampToValueAtTime(880, now + 0.1); // A5
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+
+                osc1.start(now);
+                osc1.stop(now + 0.35);
+            }
+
+            playIncorrect() {
+                this.init();
+                const now = this.ctx.currentTime;
+                // Harsh buzz low sweep
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.linearRampToValueAtTime(80, now + 0.4);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+
+                osc.start(now);
+                osc.stop(now + 0.45);
+            }
+
+            playHover() {
+                this.init();
+                const now = this.ctx.currentTime;
+                // Mild clicking frequency to show progress bar filling
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1000, now);
+                gain.gain.setValueAtTime(0.02, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+
+                osc.start(now);
+                osc.stop(now + 0.05);
+            }
+
+            playLevelUp() {
+                this.init();
+                const now = this.ctx.currentTime;
+                // Multiple rising magical tones
+                const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50]; // Chord
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + (idx * 0.06));
+                    gain.gain.setValueAtTime(0.05, now + (idx * 0.06));
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + (idx * 0.06) + 0.3);
+
+                    osc.start(now + (idx * 0.06));
+                    osc.stop(now + (idx * 0.06) + 0.3);
+                });
+            }
+        }
+
+        const sound = new SoundEngine();
+
+        // Game variables & configuration
+        const Game = {
+            // Modes
+            mode: 'ar', // 'ar' or 'touch'
+            
+            // Core States
+            isPlaying: false,
+            score: 0,
+            combo: 0,
+            currentQuestion: null,
+            options: [],
+            timeLeft: 100, // percentage left
+            timerInterval: null,
+            timeLimit: 15, // seconds per question
+            level: 1, // 1 to 3
+            correctCount: 0,
+            totalAnswered: 0,
+
+            // Tracking and Interaction
+            fingerPosition: { x: 0, y: 0, active: false },
+            magicParticles: [],
+            hoverTarget: null,
+            hoverStartTime: 0,
+            hoverRequiredTime: 1000, // 1 second (ms)
+            
+            // Assets & Setup
+            cameraInstance: null,
+            handsInstance: null,
+            stream: null
+        };
+
+        // DOM elements cache
+        const dom = {
+            canvas: document.getElementById('game-canvas'),
+            webcam: document.getElementById('webcam'),
+            screenStart: document.getElementById('screen-start'),
+            screenLoading: document.getElementById('screen-loading'),
+            screenGameover: document.getElementById('screen-gameover'),
+            hudBar: document.getElementById('hud-bar'),
+            hudScore: document.getElementById('hud-score'),
+            hudCombo: document.getElementById('hud-combo'),
+            hudComboContainer: document.getElementById('hud-combo-container'),
+            hudTimerFill: document.getElementById('hud-timer-fill'),
+            hudLevel: document.getElementById('hud-level'),
+            btnStartGame: document.getElementById('btn-start-game'),
+            btnToggleInfo: document.getElementById('btn-toggle-info'),
+            btnCloseInfo: document.getElementById('btn-close-info'),
+            btnModalGotit: document.getElementById('btn-modal-gotit'),
+            modalInfo: document.getElementById('modal-info'),
+            modeAr: document.getElementById('mode-ar'),
+            modeTouch: document.getElementById('mode-touch'),
+            touchInfoHint: document.getElementById('touch-info-hint'),
+            btnCancelLoading: document.getElementById('btn-cancel-loading'),
+            
+            // Game Over Screen Elements
+            finalScore: document.getElementById('final-score'),
+            finalCorrect: document.getElementById('final-correct'),
+            badgeTitle: document.getElementById('badge-title'),
+            badgeDesc: document.getElementById('badge-desc'),
+            btnRestart: document.getElementById('btn-restart'),
+            btnBackHome: document.getElementById('btn-back-home'),
+
+            // Custom Alert Modal
+            customAlert: document.getElementById('custom-alert'),
+            alertTitle: document.getElementById('alert-title'),
+            alertDesc: document.getElementById('alert-desc'),
+            alertBtnFallback: document.getElementById('alert-btn-fallback'),
+            alertBtnClose: document.getElementById('alert-btn-close'),
+
+            // Toast Notifications
+            splashToast: document.getElementById('splash-toast'),
+            toastIcon: document.getElementById('toast-icon'),
+            toastMessage: document.getElementById('toast-message'),
+
+            loadingTitle: document.getElementById('loading-status-title'),
+            loadingDesc: document.getElementById('loading-status-desc')
+        };
+
+        const ctx = dom.canvas.getContext('2d');
+
+        // Button interactions and Screen Controls
+        dom.modeAr.addEventListener('click', () => {
+            Game.mode = 'ar';
+            dom.modeAr.classList.add('border-indigo-500', 'bg-indigo-900/60');
+            dom.modeAr.classList.remove('border-indigo-500/30', 'bg-indigo-950/40');
+            dom.modeTouch.classList.remove('border-indigo-500', 'bg-indigo-900/60');
+            dom.modeTouch.classList.add('border-indigo-500/30', 'bg-indigo-950/40');
+        });
+
+        dom.modeTouch.addEventListener('click', () => {
+            Game.mode = 'touch';
+            dom.modeTouch.classList.add('border-indigo-500', 'bg-indigo-900/60');
+            dom.modeTouch.classList.remove('border-indigo-500/30', 'bg-indigo-950/40');
+            dom.modeAr.classList.remove('border-indigo-500', 'bg-indigo-900/60');
+            dom.modeAr.classList.add('border-indigo-500/30', 'bg-indigo-950/40');
+        });
+
+        dom.btnStartGame.addEventListener('click', () => {
+            sound.init(); // Initialize audio context on first click interaction
+            startGameFlow();
+        });
+
+        dom.btnToggleInfo.addEventListener('click', () => {
+            dom.modalInfo.classList.remove('hidden');
+        });
+
+        dom.btnCloseInfo.addEventListener('click', () => {
+            dom.modalInfo.classList.add('hidden');
+        });
+
+        dom.btnModalGotit.addEventListener('click', () => {
+            dom.modalInfo.classList.add('hidden');
+        });
+
+        dom.btnCancelLoading.addEventListener('click', () => {
+            stopCameraAndReset();
+            dom.screenLoading.classList.add('hidden');
+            dom.screenStart.classList.remove('hidden');
+        });
+
+        dom.btnRestart.addEventListener('click', () => {
+            dom.screenGameover.classList.add('hidden');
+            startGameFlow();
+        });
+
+        dom.btnBackHome.addEventListener('click', () => {
+            dom.screenGameover.classList.add('hidden');
+            dom.screenStart.classList.remove('hidden');
+            dom.hudBar.classList.add('hidden');
+            dom.touchInfoHint.classList.add('hidden');
+        });
+
+        dom.alertBtnClose.addEventListener('click', () => {
+            dom.customAlert.classList.add('hidden');
+        });
+
+        dom.alertBtnFallback.addEventListener('click', () => {
+            dom.customAlert.classList.add('hidden');
+            Game.mode = 'touch';
+            dom.modeTouch.click();
+            startGameFlow();
+        });
+
+        // Click / Touch Fallback event listener inside canvas
+        dom.canvas.addEventListener('mousemove', (e) => {
+            if (Game.mode !== 'touch' || !Game.isPlaying) return;
+            updateFingerPositionFromPointer(e);
+        });
+
+        dom.canvas.addEventListener('touchmove', (e) => {
+            if (Game.mode !== 'touch' || !Game.isPlaying) return;
+            if (e.touches.length > 0) {
+                updateFingerPositionFromPointer(e.touches[0]);
+            }
+        });
+
+        dom.canvas.addEventListener('mousedown', (e) => {
+            if (Game.mode !== 'touch' || !Game.isPlaying) return;
+            Game.fingerPosition.active = true;
+            updateFingerPositionFromPointer(e);
+        });
+
+        dom.canvas.addEventListener('touchstart', (e) => {
+            if (Game.mode !== 'touch' || !Game.isPlaying) return;
+            Game.fingerPosition.active = true;
+            if (e.touches.length > 0) {
+                updateFingerPositionFromPointer(e.touches[0]);
+            }
+        });
+
+        dom.canvas.addEventListener('mouseup', () => {
+            if (Game.mode === 'touch') Game.fingerPosition.active = false;
+        });
+
+        dom.canvas.addEventListener('touchend', () => {
+            if (Game.mode === 'touch') Game.fingerPosition.active = false;
+        });
+
+        function updateFingerPositionFromPointer(e) {
+            const rect = dom.canvas.getBoundingClientRect();
+            // Scaling logic due to canvas aspect ratio
+            const scaleX = dom.canvas.width / rect.width;
+            const scaleY = dom.canvas.height / rect.height;
+            Game.fingerPosition.x = (e.clientX - rect.left) * scaleX;
+            Game.fingerPosition.y = (e.clientY - rect.top) * scaleY;
+            Game.fingerPosition.active = true;
+        }
+
+        function triggerAlert(title, desc) {
+            dom.alertTitle.textContent = title;
+            dom.alertDesc.textContent = desc;
+            dom.customAlert.classList.remove('hidden');
+        }
+
+        function setupCanvasSize() {
+            // Internal coordinate canvas size resolution (800x600 for clean geometry mapping)
+            dom.canvas.width = 800;
+            dom.canvas.height = 600;
+        }
+        setupCanvasSize();
+
+        async function startGameFlow() {
+            dom.screenStart.classList.add('hidden');
+            
+            // Clean state resets
+            Game.score = 0;
+            Game.combo = 0;
+            Game.correctCount = 0;
+            Game.totalAnswered = 0;
+            Game.level = 1;
+            Game.magicParticles = [];
+            Game.hoverTarget = null;
+            Game.fingerPosition.active = false;
+            
+            updateHUD();
+
+            if (Game.mode === 'ar') {
+                dom.screenLoading.classList.remove('hidden');
+                dom.loadingTitle.textContent = "กำลังพยายามเปิดกล้อง...";
+                dom.loadingDesc.textContent = "กรุณาให้สิทธิ์กล้อง เพื่อให้เราประมวลภาพโครงสร้างนิ้วและควบคุมฟองสบู่ด้วยเทคโนโลยี AR";
+
+                try {
+                    await initARCamera();
+                    dom.screenLoading.classList.add('hidden');
+                    dom.hudBar.classList.remove('hidden');
+                    dom.touchInfoHint.classList.add('hidden');
+                    startGame();
+                } catch (err) {
+                    console.error("Camera Init Error: ", err);
+                    dom.screenLoading.classList.add('hidden');
+                    dom.screenStart.classList.remove('hidden');
+                    triggerAlert(
+                        "ไม่สามารถใช้งานกล้องได้",
+                        "พบปัญหาในการสตรีมภาพวิดีโอจากกล้องเว็บแคมของคุณ ครูแนะนำให้ผู้เรียนลองใช้โหมดเมาส์/สัมผัส สำรองความต้องการนี้"
+                    );
+                }
+            } else {
+                // Touch/Mouse mode
+                dom.hudBar.classList.remove('hidden');
+                dom.touchInfoHint.classList.remove('hidden');
+                startGame();
+            }
+        }
+
+        async function initARCamera() {
+            // Stop any existing stream before initiating
+            stopCameraAndReset();
+
+            const constraints = {
+                video: {
+                    width: { ideal: 640 },
+                    height: { ideal: 480 },
+                    facingMode: "user" // default to front-facing camera for mirrors
+                },
+                audio: false
+            };
+
+            Game.stream = await navigator.mediaDevices.getUserMedia(constraints);
+            dom.webcam.srcObject = Game.stream;
+            
+            // Ensure video metadata loads
+            await new Promise((resolve) => {
+                dom.webcam.onloadedmetadata = () => {
+                    dom.webcam.play();
+                    resolve();
+                };
+            });
+
+            // Set up MediaPipe Hands library
+            if (!Game.handsInstance) {
+                dom.loadingTitle.textContent = "กำลังโหลดสมองกลวิเคราะห์นิ้ว...";
+                dom.loadingDesc.textContent = "ใช้เวลาสักครู่เพื่อดึงข้อมูล AI สำหรับตรวจจับพิกัดโครงกระดูกนิ้วชี้นักเรียนป.5";
+
+                Game.handsInstance = new Hands({
+                    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+                });
+
+                Game.handsInstance.setOptions({
+                    maxNumHands: 1,
+                    modelComplexity: 1,
+                    minDetectionConfidence: 0.6,
+                    minTrackingConfidence: 0.6
+                });
+
+                Game.handsInstance.onResults(onHandResults);
+            }
+
+            // Set up Camera framework utility from MediaPipe
+            if (!Game.cameraInstance) {
+                Game.cameraInstance = new Camera(dom.webcam, {
+                    onFrame: async () => {
+                        if (Game.isPlaying && Game.mode === 'ar') {
+                            await Game.handsInstance.send({ image: dom.webcam });
+                        }
+                    },
+                    width: 640,
+                    height: 480
+                });
+            }
+            
+            await Game.cameraInstance.start();
+        }
+
+        function stopCameraAndReset() {
+            if (Game.cameraInstance) {
+                try { Game.cameraInstance.stop(); } catch(e){}
+            }
+            if (Game.stream) {
+                Game.stream.getTracks().forEach(track => track.stop());
+                Game.stream = null;
+            }
+        }
+
+        function onHandResults(results) {
+            if (!Game.isPlaying || Game.mode !== 'ar') return;
+
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                const landmarks = results.multiHandLandmarks[0];
+                
+                // Index Finger Tip is Landmark 8.
+                // We want tracking coordinate space matched to canvas space.
+                const indexTip = landmarks[8];
+                
+                // Let's mirror the X position so it mimics a physical mirror perfectly
+                Game.fingerPosition.x = (1 - indexTip.x) * dom.canvas.width;
+                Game.fingerPosition.y = indexTip.y * dom.canvas.height;
+                Game.fingerPosition.active = true;
+
+                // Create particles trail at finger position
+                spawnMagicParticles(Game.fingerPosition.x, Game.fingerPosition.y, 2);
+            } else {
+                Game.fingerPosition.active = false;
+            }
+        }
+
+        function spawnMagicParticles(x, y, count = 5) {
+            for (let i = 0; i < count; i++) {
+                Game.magicParticles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 4,
+                    vy: (Math.random() - 0.5) * 4,
+                    radius: Math.random() * 5 + 3,
+                    color: `hsl(${200 + Math.random() * 80}, 90%, 65%)`,
+                    life: 1.0, // scale factor decay
+                    decay: Math.random() * 0.03 + 0.015
+                });
+            }
+        }
+
+        function updateAndDrawParticles() {
+            for (let i = Game.magicParticles.length - 1; i >= 0; i--) {
+                const p = Game.magicParticles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= p.decay;
+
+                if (p.life <= 0) {
+                    Game.magicParticles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius * p.life, 0, Math.PI * 2);
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life;
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1.0; // Reset alpha
+        }
+
+        function generateMathQuestion() {
+            let num1 = 7;
+            let num2 = Math.floor(Math.random() * 12) + 1; // 1 to 12
+            
+            let questionText = "";
+            let correctAnswer = 0;
+            let type = "standard";
+
+            // Determine question structure depending on current difficulty tier
+            if (Game.level === 1) {
+                // Tier 1: Standard Multiplications (7 x A = ?)
+                questionText = `7 × ${num2} = ?`;
+                correctAnswer = 7 * num2;
+                type = "standard";
+            } else if (Game.level === 2) {
+                // Tier 2: Fill in missing numbers (7 x ? = Y)
+                const isBlankFirst = Math.random() > 0.5;
+                if (isBlankFirst) {
+                    questionText = `? × 7 = ${num1 * num2}`;
+                } else {
+                    questionText = `7 × ? = ${num1 * num2}`;
+                }
+                correctAnswer = num2;
+                type = "blank";
+            } else {
+                // Tier 3: Complex combination challenges (7 x A) + B or (7 x A) - B
+                const randomOperator = Math.random() > 0.5 ? "+" : "-";
+                const offset = Math.floor(Math.random() * 10) + 1; // 1 to 10
+                
+                if (randomOperator === "+") {
+                    questionText = `(7 × ${num2}) + ${offset} = ?`;
+                    correctAnswer = (7 * num2) + offset;
+                } else {
+                    questionText = `(7 × ${num2}) - ${offset} = ?`;
+                    correctAnswer = (7 * num2) - offset;
+                }
+                type = "complex";
+            }
+
+            // Generate choices
+            const choices = new Set();
+            choices.add(correctAnswer);
+
+            // Generate logical wrong choices (Close-math answers)
+            while (choices.size < 4) {
+                let offsetChoice = 0;
+                const rngType = Math.floor(Math.random() * 3);
+                
+                if (type === "standard") {
+                    if (rngType === 0) offsetChoice = 7 * (num2 + (Math.random() > 0.5 ? 1 : -1));
+                    else if (rngType === 1) offsetChoice = 7 * num2 + (Math.floor(Math.random() * 6) + 1);
+                    else offsetChoice = 7 * num2 - (Math.floor(Math.random() * 6) + 1);
+                } else if (type === "blank") {
+                    offsetChoice = num2 + (Math.random() > 0.5 ? 1 : -1);
+                } else {
+                    offsetChoice = correctAnswer + (Math.random() > 0.5 ? 7 : -7) + (Math.floor(Math.random() * 4) - 2);
+                }
+
+                // Protect edge limits and guarantee sanity of distractor ranges
+                if (offsetChoice > 0 && offsetChoice !== correctAnswer) {
+                    choices.add(offsetChoice);
+                }
+            }
+
+            // Transform into shuffled array format for display Bubbles
+            const choicesArray = Array.from(choices).sort(() => Math.random() - 0.5);
+
+            Game.currentQuestion = {
+                text: questionText,
+                correct: correctAnswer,
+                type: type
+            };
+
+            // Spawn floating Bubble entities on canvas
+            spawnBubbleOptions(choicesArray, correctAnswer);
+        }
+
+        function spawnBubbleOptions(optionsList, correctAnswer) {
+            Game.options = [];
+            const canvasW = dom.canvas.width;
+            const canvasH = dom.canvas.height;
+            const size = optionsList.length;
+
+            // Generate bubble layout positions (Distribute nicely across horizontal plane)
+            optionsList.forEach((value, index) => {
+                const sectionWidth = canvasW / size;
+                const spawnX = sectionWidth * index + sectionWidth / 2;
+                // Add vertical staggered offset to avoid clean boring grid alignment
+                const spawnY = canvasH * 0.55 + (index % 2 === 0 ? -40 : 40);
+
+                Game.options.push({
+                    x: spawnX,
+                    y: spawnY,
+                    targetX: spawnX,
+                    targetY: spawnY,
+                    radius: 52,
+                    value: value,
+                    isCorrect: value === correctAnswer,
+                    color: getDynamicBubbleColor(index),
+                    hoverProgress: 0, // 0 to 1
+                    pulseSeed: Math.random() * 100,
+                    floatOffset: Math.random() * Math.PI,
+                    vy: -0.3 // slow natural floating movement
+                });
+            });
+        }
+
+        function getDynamicBubbleColor(index) {
+            const hues = [190, 260, 330, 45]; // Cyan, Purple, Pink, Yellow/Gold
+            return `hsl(${hues[index % hues.length]}, 85%, 60%)`;
+        }
+
+        function startGame() {
+            Game.isPlaying = true;
+            generateMathQuestion();
+            resetQuestionTimer();
+            
+            // Trigger game loop execution
+            requestAnimationFrame(gameLoop);
+        }
+
+        function resetQuestionTimer() {
+            clearInterval(Game.timerInterval);
+            Game.timeLeft = 100;
+            
+            // Adjust thinking time budget according to difficulties
+            if (Game.level === 1) Game.timeLimit = 15;
+            else if (Game.level === 2) Game.timeLimit = 18;
+            else Game.timeLimit = 22;
+
+            const updateRateMs = 100;
+            const stepPercent = (updateRateMs / (Game.timeLimit * 1000)) * 100;
+
+            Game.timerInterval = setInterval(() => {
+                if (!Game.isPlaying) return;
+                
+                Game.timeLeft -= stepPercent;
+                if (Game.timeLeft <= 0) {
+                    Game.timeLeft = 0;
+                    handleTimeOut();
+                }
+                dom.hudTimerFill.style.width = `${Game.timeLeft}%`;
+            }, updateRateMs);
+        }
+
+        function handleTimeOut() {
+            Game.totalAnswered++;
+            Game.combo = 0;
+            updateHUD();
+            sound.playIncorrect();
+            triggerSplashToast(false, "หมดเวลาแล้วนะจ๊ะ!");
+            
+            nextTurn();
+        }
+
+        function nextTurn() {
+            if (Game.totalAnswered >= 10) {
+                // Game limits to sets of 10 math challenges per run
+                endGame();
+            } else {
+                // Evaluate level scaling dynamically
+                if (Game.correctCount >= 7 && Game.level === 2) {
+                    Game.level = 3;
+                    sound.playLevelUp();
+                    triggerSplashToast(true, "ระดับสุดยอด! ปลดล็อคโจทย์ผสม", "fa-solid fa-star text-yellow-300");
+                } else if (Game.correctCount >= 3 && Game.level === 1) {
+                    Game.level = 2;
+                    sound.playLevelUp();
+                    triggerSplashToast(true, "ผ่านเข้ารอบที่ 2: ช่องว่างลึกลับ", "fa-solid fa-graduation-cap text-indigo-300");
+                }
+                
+                generateMathQuestion();
+                resetQuestionTimer();
+            }
+        }
+
+        function processAnswerSelection(selectedOption) {
+            clearInterval(Game.timerInterval);
+            Game.totalAnswered++;
+
+            if (selectedOption.isCorrect) {
+                Game.correctCount++;
+                Game.combo++;
+                
+                // Score calculates fast responses for higher rewards
+                const speedMultiplier = Game.timeLeft / 100; // 0 to 1
+                const comboBonus = Math.floor(Game.combo * 20);
+                const baseScore = 100;
+                const earned = baseScore + Math.floor(speedMultiplier * 50) + comboBonus;
+                
+                Game.score += earned;
+                sound.playCorrect();
+                
+                let feedbackText = "เก่งมากเลยจ้า!";
+                if (Game.combo >= 5) feedbackText = `สุดยอดไร้เทียมทาน! Combo ×${Game.combo}`;
+                else if (Game.combo >= 3) feedbackText = `สุดยอด! คอมโบต่อเนื่อง ×${Game.combo}`;
+
+                triggerSplashToast(true, feedbackText);
+                spawnMagicParticles(selectedOption.x, selectedOption.y, 25);
+            } else {
+                Game.combo = 0;
+                sound.playIncorrect();
+                triggerSplashToast(false, `คำตอบที่ถูกคือ ${Game.currentQuestion.correct}`);
+            }
+
+            updateHUD();
+            nextTurn();
+        }
+
+        function updateHUD() {
+            dom.hudScore.textContent = Game.score;
+            dom.hudCombo.textContent = Game.combo;
+            
+            if (Game.combo > 1) {
+                dom.hudComboContainer.classList.remove('scale-0');
+                dom.hudComboContainer.classList.add('scale-100');
+            } else {
+                dom.hudComboContainer.classList.remove('scale-100');
+                dom.hudComboContainer.classList.add('scale-0');
+            }
+
+            let lvlText = "ด่าน 1: ท่องจำธรรมดา";
+            if (Game.level === 2) lvlText = "ด่าน 2: ช่องว่างลึกลับ";
+            if (Game.level === 3) lvlText = "ด่าน 3: โจทย์เวทมนตร์ผสม";
+            dom.hudLevel.textContent = lvlText;
+        }
+
+        let toastTimeout = null;
+        function triggerSplashToast(isSuccess, message, customIconClass = null) {
+            clearTimeout(toastTimeout);
+            
+            if (isSuccess) {
+                dom.toastIcon.innerHTML = `<i class="${customIconClass || 'fa-solid fa-circle-check text-emerald-400'}"></i>`;
+                dom.splashToast.classList.remove('border-red-500', 'bg-red-950/90');
+                dom.splashToast.classList.add('border-indigo-400', 'bg-indigo-900/90');
+            } else {
+                dom.toastIcon.innerHTML = `<i class="fa-solid fa-circle-xmark text-red-500"></i>`;
+                dom.splashToast.classList.remove('border-indigo-400', 'bg-indigo-900/90');
+                dom.splashToast.classList.add('border-red-500', 'bg-red-950/90');
+            }
+
+            dom.toastMessage.textContent = message;
+            
+            // Pop inside UI
+            dom.splashToast.classList.remove('opacity-0', 'scale-75');
+            dom.splashToast.classList.add('opacity-100', 'scale-100');
+
+            toastTimeout = setTimeout(() => {
+                dom.splashToast.classList.remove('opacity-100', 'scale-100');
+                dom.splashToast.classList.add('opacity-0', 'scale-75');
+            }, 1800);
+        }
+
+        function gameLoop() {
+            if (!Game.isPlaying) return;
+
+            // Clear frame buffer
+            ctx.clearRect(0, 0, dom.canvas.width, dom.canvas.height);
+
+            // 1. Draw Background Space (Webcam frame or retro mathematical stars space canvas)
+            if (Game.mode === 'ar' && dom.webcam.readyState === dom.webcam.HAVE_CURRENT_DATA) {
+                ctx.save();
+                // Mirror effect for camera interaction ergonomics
+                ctx.translate(dom.canvas.width, 0);
+                ctx.scale(-1, 1);
+                ctx.drawImage(dom.webcam, 0, 0, dom.canvas.width, dom.canvas.height);
+                ctx.restore();
+                
+                // Tint overlay to pop neon UI elements
+                ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
+                ctx.fillRect(0, 0, dom.canvas.width, dom.canvas.height);
+            } else {
+                // Static high tech background space representation for touch fallback mode
+                drawRetroFallbackBackground();
+            }
+
+            // 2. Draw Math Question Card Board Box
+            drawMathBanner();
+
+            // 3. Update & Draw Bubble options
+            updateAndDrawBubbles();
+
+            // 4. Update & Render Particle system
+            updateAndDrawParticles();
+
+            // 5. Draw Target Wand cursor on Finger tracker coordinates
+            if (Game.fingerPosition.active) {
+                drawFingertipTarget();
+            }
+
+            // Loop again
+            requestAnimationFrame(gameLoop);
+        }
+
+        function drawRetroFallbackBackground() {
+            // Cool math matrix style grid lines
+            ctx.fillStyle = "#030712";
+            ctx.fillRect(0, 0, dom.canvas.width, dom.canvas.height);
+
+            ctx.strokeStyle = "rgba(99, 102, 241, 0.08)";
+            ctx.lineWidth = 1;
+            const gridSize = 40;
+            for (let x = 0; x < dom.canvas.width; x += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, dom.canvas.height);
+                ctx.stroke();
+            }
+            for (let y = 0; y < dom.canvas.height; y += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(dom.canvas.width, y);
+                ctx.stroke();
+            }
+
+            // Floating soft cosmic dust spheres
+            const now = Date.now() * 0.0005;
+            for (let i = 0; i < 15; i++) {
+                const cx = (Math.sin(now + i * 2.3) * 0.5 + 0.5) * dom.canvas.width;
+                const cy = (Math.cos(now * 0.7 + i * 1.7) * 0.5 + 0.5) * dom.canvas.height;
+                const r = (Math.sin(now * 1.5 + i) * 0.4 + 0.6) * 60 + 30;
+                
+                const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+                grad.addColorStop(0, "rgba(99, 102, 241, 0.08)");
+                grad.addColorStop(1, "rgba(0,0,0,0)");
+                
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function drawMathBanner() {
+            if (!Game.currentQuestion) return;
+
+            const w = dom.canvas.width;
+            const boxW = 500;
+            const boxH = 110;
+            const x = (w - boxW) / 2;
+            const y = 50;
+
+            ctx.save();
+            // Drop shadow
+            ctx.shadowColor = "rgba(0, 0, 0, 0.4)";
+            ctx.shadowBlur = 15;
+            ctx.shadowOffsetY = 6;
+
+            // Border path
+            const radius = 20;
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.lineTo(x + boxW - radius, y);
+            ctx.quadraticCurveTo(x + boxW, y, x + boxW, y + radius);
+            ctx.lineTo(x + boxW, y + boxH - radius);
+            ctx.quadraticCurveTo(x + boxW, y + boxH, x + boxW - radius, y + boxH);
+            ctx.lineTo(x + radius, y + boxH);
+            ctx.quadraticCurveTo(x, y + boxH, x, y + boxH - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+
+            // Background Fill
+            const gradient = ctx.createLinearGradient(x, y, x + boxW, y + boxH);
+            gradient.addColorStop(0, "rgba(30, 27, 75, 0.9)"); // Dark indigo
+            gradient.addColorStop(1, "rgba(49, 46, 129, 0.9)"); // Indigo-800
+            ctx.fillStyle = gradient;
+            ctx.fill();
+
+            // Border color outline glow depending on level difficulty
+            let borderGlow = "#6366f1"; // Indigo
+            if (Game.level === 2) borderGlow = "#06b6d4"; // Cyan
+            if (Game.level === 3) borderGlow = "#eab308"; // Amber Gold
+
+            ctx.shadowColor = borderGlow;
+            ctx.shadowBlur = 10;
+            ctx.strokeStyle = borderGlow;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.restore();
+
+            // Draw Level Badge Text inside banner
+            ctx.fillStyle = "rgba(99, 102, 241, 0.25)";
+            const badgeW = 100;
+            const badgeH = 22;
+            ctx.beginPath();
+            ctx.roundRect(x + (boxW - badgeW)/2, y - 11, badgeW, badgeH, 10);
+            ctx.fill();
+            ctx.strokeStyle = borderGlow;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            ctx.font = "bold 11px Mitr, sans-serif";
+            ctx.fillStyle = "#e0e7ff";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(`ข้อที่ ${Game.totalAnswered + 1}/10`, x + boxW/2, y);
+
+            // Draw Equation Text
+            ctx.font = "bold 38px Mitr, sans-serif";
+            ctx.fillStyle = "#ffffff";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(Game.currentQuestion.text, x + boxW / 2, y + boxH / 2 + 5);
+        }
+
+        function updateAndDrawBubbles() {
+            const now = Date.now() * 0.002;
+            let currentHovered = null;
+
+            Game.options.forEach((bubble) => {
+                // Harmonic floating animation offsets
+                bubble.pulseSeed += 0.01;
+                const floatY = Math.sin(now + bubble.floatOffset) * 12;
+                
+                // Update coordinate tracking
+                bubble.y += bubble.vy;
+                
+                // Keep bubbles bound in standard safety vertical viewports
+                const defaultY = bubble.targetY + floatY;
+                bubble.y = bubble.y * 0.9 + defaultY * 0.1;
+
+                // Collision testing with fingertip (Only when hand is detected/active)
+                let isHovering = false;
+                if (Game.fingerPosition.active) {
+                    const distance = Math.hypot(Game.fingerPosition.x - bubble.x, Game.fingerPosition.y - bubble.y);
+                    if (distance < bubble.radius + 15) {
+                        isHovering = true;
+                    }
+                }
+
+                // Smooth hover metrics state transitions
+                if (isHovering) {
+                    currentHovered = bubble;
+                    if (Game.hoverTarget !== bubble) {
+                        Game.hoverTarget = bubble;
+                        Game.hoverStartTime = Date.now();
+                        sound.playHover();
+                    } else {
+                        // Tick sound to make holding progress satisfying
+                        const duration = Date.now() - Game.hoverStartTime;
+                        bubble.hoverProgress = Math.min(1.0, duration / Game.hoverRequiredTime);
+                        
+                        if (Math.floor(duration / 180) % 2 === 0) {
+                            sound.playHover();
+                        }
+
+                        // Trigger action when timer is met
+                        if (duration >= Game.hoverRequiredTime) {
+                            processAnswerSelection(bubble);
+                            Game.hoverTarget = null;
+                            return; // breakout loop iteration
+                        }
+                    }
+                } else {
+                    if (Game.hoverTarget === bubble) {
+                        // Decelerate loading state cleanly
+                        bubble.hoverProgress = Math.max(0, bubble.hoverProgress - 0.08);
+                        if (bubble.hoverProgress <= 0) {
+                            Game.hoverTarget = null;
+                        }
+                    } else {
+                        bubble.hoverProgress = Math.max(0, bubble.hoverProgress - 0.08);
+                    }
+                }
+
+                // Render Bubble Bubble sphere
+                drawStylizedBubble(bubble);
+            });
+        }
+
+        function drawStylizedBubble(bubble) {
+            ctx.save();
+            
+            const isTargeted = Game.hoverTarget === bubble;
+            const pulseScale = 1 + Math.sin(Date.now() * 0.005 + bubble.pulseSeed) * 0.04;
+            const currentRadius = bubble.radius * pulseScale;
+
+            // Highlight ring shadow glow when cursor hovers
+            if (isTargeted) {
+                ctx.shadowColor = bubble.color;
+                ctx.shadowBlur = 18;
+            } else {
+                ctx.shadowColor = "rgba(0, 0, 0, 0.2)";
+                ctx.shadowBlur = 8;
+            }
+
+            // Draw sphere body gradient
+            const radialGrad = ctx.createRadialGradient(
+                bubble.x - currentRadius * 0.3, 
+                bubble.y - currentRadius * 0.3, 
+                currentRadius * 0.1,
+                bubble.x, 
+                bubble.y, 
+                currentRadius
+            );
+            
+            // Color schemes with beautiful bubbles aesthetics (Frosted gloss style)
+            radialGrad.addColorStop(0, "rgba(255, 255, 255, 0.75)");
+            radialGrad.addColorStop(0.3, bubble.color.replace('hsl', 'hsla').replace(')', ', 0.35)'));
+            radialGrad.addColorStop(0.9, bubble.color.replace('hsl', 'hsla').replace(')', ', 0.15)'));
+            radialGrad.addColorStop(1, bubble.color);
+
+            ctx.fillStyle = radialGrad;
+            ctx.beginPath();
+            ctx.arc(bubble.x, bubble.y, currentRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Draw glossy reflection arc (Highlight)
+            ctx.beginPath();
+            ctx.arc(bubble.x - currentRadius * 0.32, bubble.y - currentRadius * 0.32, currentRadius * 0.2, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(255, 255, 255, 0.4)";
+            ctx.fill();
+
+            // Draw inner concentric border
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Draw Loading Arc ring representing progress selection confirmation
+            if (bubble.hoverProgress > 0) {
+                ctx.shadowBlur = 0; // Disable heavy glow calculations on arc boundary
+                ctx.beginPath();
+                ctx.arc(bubble.x, bubble.y, currentRadius + 8, -Math.PI / 2, (-Math.PI / 2) + (Math.PI * 2 * bubble.hoverProgress));
+                ctx.strokeStyle = "#10b981"; // Emerald green success ring
+                ctx.lineWidth = 5;
+                ctx.lineCap = "round";
+                ctx.stroke();
+            }
+
+            // Draw text value inside bubble sphere
+            ctx.restore();
+            ctx.save();
+            ctx.font = "bold 26px Mitr, sans-serif";
+            ctx.fillStyle = "#ffffff";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            
+            // Drop shadow text offset
+            ctx.shadowColor = "rgba(0,0,0,0.5)";
+            ctx.shadowBlur = 4;
+            ctx.shadowOffsetY = 2;
+            
+            ctx.fillText(bubble.value, bubble.x, bubble.y + 2);
+            ctx.restore();
+        }
+
+        function drawFingertipTarget() {
+            ctx.save();
+            const px = Game.fingerPosition.x;
+            const py = Game.fingerPosition.y;
+
+            // Simple glowing geometric halo representing magic wand star
+            const pulseRate = Date.now() * 0.01;
+            const size = 18 + Math.sin(pulseRate) * 3;
+
+            // Neon outer circle glow shadow mapping
+            ctx.shadowColor = "#38bdf8";
+            ctx.shadowBlur = 12;
+
+            ctx.strokeStyle = "#e0f2fe";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(px, py, size, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Inner magical crosshairs/star ticks
+            ctx.beginPath();
+            ctx.moveTo(px - size - 4, py); ctx.lineTo(px - size + 2, py);
+            ctx.moveTo(px + size + 4, py); ctx.lineTo(px + size - 2, py);
+            ctx.moveTo(px, py - size - 4); ctx.lineTo(px, py - size + 2);
+            ctx.moveTo(px, py + size + 4); ctx.lineTo(px, py + size - 2);
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Solid focal core sphere center point
+            ctx.beginPath();
+            ctx.arc(px, py, 4, 0, Math.PI * 2);
+            ctx.fillStyle = "#ffffff";
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function endGame() {
+            Game.isPlaying = false;
+            stopCameraAndReset();
+
+            dom.hudBar.classList.add('hidden');
+            dom.touchInfoHint.classList.add('hidden');
+            
+            dom.screenGameover.classList.remove('hidden');
+
+            dom.finalScore.textContent = Game.score;
+            dom.finalCorrect.textContent = `${Game.correctCount} / 10 ข้อ`;
+
+            // Dynamic grading system adapted to Grade 5 levels
+            let badge = "ศิษย์รักแม่ 7 ระดับเริ่มต้น";
+            let desc = "พยายามได้ดีมากจ้า! ท่องจำแม่ 7 สม่ำเสมอทุกวันเพื่อเพิ่มความคล่องตัวให้ดีกว่าเดิมนะ";
+            
+            if (Game.correctCount === 10) {
+                badge = "🥇 ปรมาจารย์เวทมนตร์แห่งสูตรคูณ";
+                desc = "มหัศจรรย์มาก! ตอบถูกครบ 100% สมราคาแชมเปี้ยนคณิตศาสตร์อัจฉริยะประถมศึกษาชั้นปีที่ 5 ตัวจริง!";
+            } else if (Game.correctCount >= 8) {
+                badge = "🥈 อัศวินแม่ 7 ขั้นสูง";
+                desc = "เก่งกาจระดับแนวหน้าของห้องเรียน! ควบคุมนิ้วและสมองได้ประสานงานอย่างลื่นไหล เกือบได้แชมป์แล้ว!";
+            } else if (Game.correctCount >= 5) {
+                badge = "🥉 นักเดินทางฝึกหัดเวทมนตร์";
+                desc = "ผ่านเกณฑ์มาตรฐานได้อย่างน่าภาคภูมิใจ ยินดีด้วยจ้า! ลองเพิ่มความเร็วในการตอบอีกนิดนะ";
+            }
+
+            dom.badgeTitle.textContent = badge;
+            dom.badgeDesc.textContent = desc;
+        }
+
+    </script>
+</body>
+</html>
